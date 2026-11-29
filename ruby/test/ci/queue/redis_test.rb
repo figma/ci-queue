@@ -134,7 +134,7 @@ class CI::Queue::RedisTest < Minitest::Test
       end
     end
 
-    assert_equal 2, output.scan('Worker 2 has been idle for 120 seconds. Printing global state...').size
+    assert_equal ["Worker 2 is idle; waiting for remaining tests.\n"] * 2, output.lines
     assert_predicate idle_worker, :exhausted?
   end
 

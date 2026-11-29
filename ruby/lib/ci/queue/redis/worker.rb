@@ -93,18 +93,7 @@ module CI
             else
               idle_since ||= CI::Queue.time_now
               if CI::Queue.time_now - idle_since > 120
-                puts "Worker #{worker_id} has been idle for 120 seconds. Printing global state..."
-                running_tests = redis.zrange(key('running'), 0, -1, withscores: true)
-                puts "  Processed tests: #{redis.scard(key('processed'))}"
-                puts "  Pending tests: #{redis.llen(key('queue'))}. #{redis.lrange(key('queue'), 0, -1)}"
-                puts "  Running tests: #{running_tests.size}. #{running_tests}"
-                puts "  Owners: #{redis.hgetall(key('owners'))}"
-                unless running_tests.empty?
-                  puts '  Checking if running tests are in processed set:'
-                  running_tests.each do |test, _score|
-                    puts "    #{test}: #{redis.sismember(key('processed'), test)}"
-                  end
-                end
+                puts "Worker #{worker_id} is idle; waiting for remaining tests."
                 # Keep emitting output while other workers finish or lost tests become available.
                 idle_since = CI::Queue.time_now
               end
