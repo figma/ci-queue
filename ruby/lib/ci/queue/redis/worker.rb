@@ -75,7 +75,6 @@ module CI
             warn "Worker #{worker_id} saw master worker: #{master_id}" if master_id
           end
           idle_since = nil
-          idle_state_printed = false
           attempt = 0
           until shutdown_required? || config.circuit_breakers.any?(&:open?) || exhausted? || max_test_failed?
             if id = reserve
@@ -93,20 +92,10 @@ module CI
               end
             else
               idle_since ||= CI::Queue.time_now
-              if CI::Queue.time_now - idle_since > 120 && !idle_state_printed
-                puts "Worker #{worker_id} has been idle for 120 seconds. Printing global state..."
-                running_tests = redis.zrange(key('running'), 0, -1, withscores: true)
-                puts "  Processed tests: #{redis.scard(key('processed'))}"
-                puts "  Pending tests: #{redis.llen(key('queue'))}. #{redis.lrange(key('queue'), 0, -1)}"
-                puts "  Running tests: #{running_tests.size}. #{running_tests}"
-                puts "  Owners: #{redis.hgetall(key('owners'))}"
-                unless running_tests.empty?
-                  puts '  Checking if running tests are in processed set:'
-                  running_tests.each do |test, _score|
-                    puts "    #{test}: #{redis.sismember(key('processed'), test)}"
-                  end
-                end
-                idle_state_printed = true
+              if CI::Queue.time_now - idle_since > 120
+                puts "Worker #{worker_id} is idle; waiting for remaining tests."
+                # Keep emitting output while other workers finish or lost tests become available.
+                idle_since = CI::Queue.time_now
               end
               # Adding exponential backoff to avoid hammering Redis
               # we just stay online here in case a test gets retried or times out so we can afford to wait

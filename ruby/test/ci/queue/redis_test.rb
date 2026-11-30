@@ -106,6 +106,38 @@ class CI::Queue::RedisTest < Minitest::Test
     assert_equal TEST_LIST.size - 1, @queue.size
   end
 
+  def test_idle_worker_reports_periodically_until_queue_is_exhausted
+    @config.timeout = 600
+    running_test = nil
+    poll(@queue) do |test|
+      if test == shuffled_test_list.last
+        running_test = test
+        break
+      end
+    end
+
+    idle_worker = worker(2)
+    now = CI::Queue.time_now
+    sleeps = 0
+    advance_time = lambda do |_duration|
+      now += 121
+      sleeps += 1
+      @queue.acknowledge(running_test) if sleeps == 3
+    end
+
+    output = nil
+    CI::Queue.stub(:time_now, -> { now }) do
+      idle_worker.stub(:sleep, advance_time) do
+        output, = capture_io do
+          idle_worker.poll { flunk 'The other worker still owns the running test' }
+        end
+      end
+    end
+
+    assert_equal ["Worker 2 is idle; waiting for remaining tests.\n"] * 2, output.lines
+    assert_predicate idle_worker, :exhausted?
+  end
+
   def test_master_election
     assert_predicate @queue, :master?
     refute_predicate worker(2), :master?
