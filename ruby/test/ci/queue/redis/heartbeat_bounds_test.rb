@@ -41,17 +41,27 @@ module CI
         def test_heartbeat_stops_after_idle_timeout_without_progress
           worker, heartbeats = build_worker(heartbeat_idle_timeout: 0.06)
 
-          worker.send(:with_heartbeat, 'SuiteB:chunk_0') do
+          worker.send(:with_heartbeat, 'SuiteB:chunk_0', check_idle: true) do
             sleep 0.2
           end
 
           assert_operator heartbeats.size, :<=, 3, "Expected heartbeats to stop after idle timeout, got #{heartbeats.size}"
         end
 
+        def test_heartbeat_idle_timeout_ignored_for_non_chunk_tests
+          worker, heartbeats = build_worker(heartbeat_idle_timeout: 0.04)
+
+          worker.send(:with_heartbeat, 'SuiteE#test_slow', check_idle: false) do
+            sleep 0.14
+          end
+
+          assert_operator heartbeats.size, :>=, 4, "Expected idle timeout to not cap non-chunk test, got #{heartbeats.size}"
+        end
+
         def test_heartbeat_continues_when_progress_is_recorded
           worker, heartbeats = build_worker(heartbeat_idle_timeout: 0.08)
 
-          worker.send(:with_heartbeat, 'SuiteC:chunk_0') do
+          worker.send(:with_heartbeat, 'SuiteC:chunk_0', check_idle: true) do
             8.times do
               sleep 0.03
               worker.record_heartbeat_progress

@@ -83,7 +83,7 @@ module CI
               executable = resolve_executable(id)
 
               if executable
-                with_heartbeat(id) do
+                with_heartbeat(id, check_idle: executable.respond_to?(:chunk?) && executable.chunk?) do
                   yield executable
                 end
               else
@@ -260,7 +260,7 @@ module CI
 
         # Runs a block while sending periodic heartbeats in a background thread.
         # This prevents other workers from stealing the test while it's being executed.
-        def with_heartbeat(test_id)
+        def with_heartbeat(test_id, check_idle: false)
           return yield unless config.heartbeat_interval&.positive?
 
           # Pre-initialize Redis connection and script in current thread context
@@ -281,7 +281,7 @@ module CI
                 break
               end
 
-              if config.heartbeat_idle_timeout&.positive? && (now - @last_heartbeat_progress_at) >= config.heartbeat_idle_timeout
+              if check_idle && config.heartbeat_idle_timeout&.positive? && (now - @last_heartbeat_progress_at) >= config.heartbeat_idle_timeout
                 warn("[heartbeat] Stopping heartbeats for #{test_id}: no progress for #{config.heartbeat_idle_timeout}s")
                 break
               end
