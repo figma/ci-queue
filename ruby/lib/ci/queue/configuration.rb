@@ -14,7 +14,7 @@ module CI
       attr_accessor :branch
       attr_accessor :timing_redis_url
       attr_accessor :write_duration_averages
-      attr_accessor :heartbeat_grace_period, :heartbeat_interval
+      attr_accessor :heartbeat_grace_period, :heartbeat_interval, :heartbeat_max_duration, :heartbeat_idle_timeout
       attr_accessor :retry_selection
       attr_reader :circuit_breakers
       attr_writer :seed, :build_id
@@ -68,6 +68,8 @@ module CI
         timing_redis_url: nil,
         heartbeat_grace_period: 30,
         heartbeat_interval: 10,
+        heartbeat_max_duration: nil,
+        heartbeat_idle_timeout: nil,
         retry_selection: :failed_tests
       )
         @build_id = build_id
@@ -107,6 +109,8 @@ module CI
         @write_duration_averages = false
         @heartbeat_grace_period = heartbeat_grace_period
         @heartbeat_interval = heartbeat_interval
+        @heartbeat_max_duration = heartbeat_max_duration
+        @heartbeat_idle_timeout = heartbeat_idle_timeout
         @retry_selection = retry_selection
       end
 

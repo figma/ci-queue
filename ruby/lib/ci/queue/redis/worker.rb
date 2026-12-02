@@ -250,6 +250,10 @@ module CI
           false
         end
 
+        def record_heartbeat_progress
+          @last_heartbeat_progress_at = CI::Queue.time_now.to_f
+        end
+
         private
 
         attr_reader :index
@@ -263,11 +267,24 @@ module CI
           # This ensures background threads use the same initialized connection
           ensure_connection_and_script(:heartbeat)
 
+          started_at = CI::Queue.time_now.to_f
+          @last_heartbeat_progress_at = started_at
           stop_heartbeat = false
           heartbeat_thread = Thread.new do
             until stop_heartbeat
               sleep(config.heartbeat_interval)
               break if stop_heartbeat
+
+              now = CI::Queue.time_now.to_f
+              if config.heartbeat_max_duration&.positive? && (now - started_at) >= config.heartbeat_max_duration
+                warn("[heartbeat] Stopping heartbeats for #{test_id}: exceeded max duration (#{config.heartbeat_max_duration}s)")
+                break
+              end
+
+              if config.heartbeat_idle_timeout&.positive? && (now - @last_heartbeat_progress_at) >= config.heartbeat_idle_timeout
+                warn("[heartbeat] Stopping heartbeats for #{test_id}: no progress for #{config.heartbeat_idle_timeout}s")
+                break
+              end
 
               begin
                 heartbeat(test_id)

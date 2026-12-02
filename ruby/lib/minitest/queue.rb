@@ -249,6 +249,7 @@ module Minitest
       chunk.tests.each do |test|
         result = test.run
         test_failed = handle_test_result(test, result, reporter)
+        queue.record_heartbeat_progress if queue.respond_to?(:record_heartbeat_progress)
 
         if test_failed
           chunk_failed = true
