@@ -447,6 +447,24 @@ module Minitest
           end
 
           help = <<~EOS
+            Maximum total seconds a worker will keep heartbeating a single reserved test or chunk.
+            Unbounded by default.
+          EOS
+          opts.separator ""
+          opts.on('--heartbeat-max-duration SECONDS', Float, help) do |seconds|
+            queue_config.heartbeat_max_duration = seconds
+          end
+
+          help = <<~EOS
+            Maximum seconds a worker will keep heartbeating a chunk without completing a test.
+            Unbounded by default.
+          EOS
+          opts.separator ""
+          opts.on('--heartbeat-idle-timeout SECONDS', Float, help) do |seconds|
+            queue_config.heartbeat_idle_timeout = seconds
+          end
+
+          help = <<~EOS
             Specify a timeout after which the report command will fail if not all tests have been processed.
             Defaults to the value set for --timeout.
           EOS

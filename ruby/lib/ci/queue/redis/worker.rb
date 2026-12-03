@@ -83,7 +83,7 @@ module CI
               executable = resolve_executable(id)
 
               if executable
-                with_heartbeat(id) do
+                with_heartbeat(id, check_idle: executable.respond_to?(:chunk?) && executable.chunk?) do
                   yield executable
                 end
               else
@@ -250,24 +250,41 @@ module CI
           false
         end
 
+        def record_heartbeat_progress
+          @last_heartbeat_progress_at = CI::Queue.time_now.to_f
+        end
+
         private
 
         attr_reader :index
 
         # Runs a block while sending periodic heartbeats in a background thread.
         # This prevents other workers from stealing the test while it's being executed.
-        def with_heartbeat(test_id)
+        def with_heartbeat(test_id, check_idle: false)
           return yield unless config.heartbeat_interval&.positive?
 
           # Pre-initialize Redis connection and script in current thread context
           # This ensures background threads use the same initialized connection
           ensure_connection_and_script(:heartbeat)
 
+          started_at = CI::Queue.time_now.to_f
+          @last_heartbeat_progress_at = started_at
           stop_heartbeat = false
           heartbeat_thread = Thread.new do
             until stop_heartbeat
               sleep(config.heartbeat_interval)
               break if stop_heartbeat
+
+              now = CI::Queue.time_now.to_f
+              if config.heartbeat_max_duration&.positive? && (now - started_at) >= config.heartbeat_max_duration
+                warn("[heartbeat] Stopping heartbeats for #{test_id}: exceeded max duration (#{config.heartbeat_max_duration}s)")
+                break
+              end
+
+              if check_idle && config.heartbeat_idle_timeout&.positive? && (now - @last_heartbeat_progress_at) >= config.heartbeat_idle_timeout
+                warn("[heartbeat] Stopping heartbeats for #{test_id}: no progress for #{config.heartbeat_idle_timeout}s")
+                break
+              end
 
               begin
                 heartbeat(test_id)
